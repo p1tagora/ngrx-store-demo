@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/angular-cli",
+  "version": 1,
+  "defaultProject": "store-ngrx",
+  "projects": {
+    "store-ngrx": {
+      "projectType": "application",
+      "root": "projects/store-ngrx",
+      "sourceRoot": "projects/store-ngrx/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/store-ngrx",
+            "browser": "projects/store-ngrx/src/main.ts",
+            "index": "projects/store-ngrx/src/index.html",
+            "polyfills": [],
+            "assets": [],
+            "styles": ["projects/store-ngrx/src/styles.css"],
+            "scripts": []
+          }
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:serve",
+          "options": {
+            "buildTarget": "store-ngrx:build",
+            "proxyConfig": "proxy.conf.json"
+          }
+        }
+      }
+    },
+    "store-signals": {
+      "projectType": "application",
+      "root": "projects/store-signals",
+      "sourceRoot": "projects/store-signals/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/store-signals",
+            "browser": "projects/store-signals/src/main.ts",
+            "index": "projects/store-signals/src/index.html",
+            "polyfills": [],
+            "assets": [],
+            "styles": ["projects/store-signals/src/styles.css"],
+            "scripts": []
+          }
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:serve",
+          "options": {
+            "buildTarget": "store-signals:build",
+            "proxyConfig": "proxy.conf.json"
+          }
+        }
+      }
+    }
+  }
+}

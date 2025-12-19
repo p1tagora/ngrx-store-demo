@@ -18,7 +18,8 @@
             "polyfills": [],
             "assets": [],
             "styles": ["projects/store-ngrx/src/styles.css"],
-            "scripts": []
+            "scripts": [],
+            "tsConfig": "projects/store-ngrx/tsconfig.app.json"
           }
         },
         "serve": {
@@ -45,7 +46,8 @@
             "polyfills": [],
             "assets": [],
             "styles": ["projects/store-signals/src/styles.css"],
-            "scripts": []
+            "scripts": [],
+            "tsConfig": "projects/store-signals/tsconfig.app.json"
           }
         },
         "serve": {
@@ -60,5 +62,31 @@
   },
   "cli": {
     "analytics": "4bee80b5-b2f8-43ca-820d-ade7e2258c9e"
+  },
+  "schematics": {
+    "@schematics/angular:component": {
+      "type": "component"
+    },
+    "@schematics/angular:directive": {
+      "type": "directive"
+    },
+    "@schematics/angular:service": {
+      "type": "service"
+    },
+    "@schematics/angular:guard": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:interceptor": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:module": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:pipe": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:resolver": {
+      "typeSeparator": "."
+    }
   }
 }

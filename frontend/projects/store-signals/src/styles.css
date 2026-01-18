@@ -1,2 +1,12 @@
-/* Global styles for Signals Store app */
-body { font-family: Comic, sans-serif; margin: 2rem; }
+/* Global styles for NgRx Signal Store app */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: #f5f5f5;
+  color: #333;
+}

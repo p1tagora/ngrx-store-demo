@@ -1,14 +1,14 @@
 # ---- Java & Maven ----
 # Build output
-/target/
-/out/
+backend/target/
+backend/out/
 
 # Maven specific
-pom.xml.versionsBackup
-release.properties
-dependency-reduced-pom.xml
-buildNumber.properties
-.mvn/timing.properties
+backend/pom.xml.versionsBackup
+backend/release.properties
+backend/dependency-reduced-pom.xml
+backend/buildNumber.properties
+backend/.mvn/timing.properties
 
 # Package archives
 *.jar

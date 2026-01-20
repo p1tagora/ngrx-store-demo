@@ -1,0 +1,108 @@
+import { createReducer, on } from '@ngrx/store';
+import { CartState, initialCartState } from '../app.state';
+import * as CartActions from './cart.actions';
+
+export const cartReducer = createReducer(
+  initialCartState,
+  on(CartActions.createCart, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.createCartSuccess, (state, { cart }): CartState => ({
+    ...state,
+    cart,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.createCartFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.loadCart, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.loadCartSuccess, (state, { cart }): CartState => ({
+    ...state,
+    cart,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.loadCartFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.addItem, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.addItemSuccess, (state, { cart }): CartState => ({
+    ...state,
+    cart,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.addItemFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.updateItem, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.updateItemSuccess, (state, { cart }): CartState => ({
+    ...state,
+    cart,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.updateItemFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.removeItem, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.removeItemSuccess, (state, { cart }): CartState => ({
+    ...state,
+    cart,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.removeItemFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.checkout, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.checkoutSuccess, (state): CartState => ({
+    ...state,
+    cart: null,
+    loading: false,
+    error: null
+  })),
+  on(CartActions.checkoutFailure, (state, { error }): CartState => ({
+    ...state,
+    loading: false,
+    error
+  })),
+  on(CartActions.clearCart, (state): CartState => ({
+    ...state,
+    cart: null,
+    error: null
+  }))
+);

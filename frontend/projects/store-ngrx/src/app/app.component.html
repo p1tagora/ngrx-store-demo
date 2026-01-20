@@ -1,6 +1,35 @@
-<div class="container">
+<div class="app-container">
+  <header class="app-header">
     <h1>{{ title }}</h1>
-    <p>Hello World! This is the Classic NgRx Store application.</p>
-    <p>Ready for bookstore implementation using Redux pattern with Actions, Reducers, Effects, and Selectors.</p>
-    <router-outlet></router-outlet>
+    <p class="subtitle">NgRx State Management Demo</p>
+  </header>
+
+  <nav class="tabs">
+    <button
+      class="tab"
+      [class.active]="activeTab === 'books'"
+      (click)="setActiveTab('books')">
+      Books
+    </button>
+    <button
+      class="tab"
+      [class.active]="activeTab === 'cart'"
+      (click)="setActiveTab('cart')">
+      Cart
+      @if ((cartItemCount$ | async)! > 0) {
+        <span class="badge">
+          {{ cartItemCount$ | async }}
+        </span>
+      }
+    </button>
+  </nav>
+
+  <main class="app-content">
+    @if (activeTab === 'books') {
+      <app-book-list></app-book-list>
+    }
+    @if (activeTab === 'cart') {
+      <app-cart></app-cart>
+    }
+  </main>
 </div>

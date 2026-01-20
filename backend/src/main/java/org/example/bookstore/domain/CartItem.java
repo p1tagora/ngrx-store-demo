@@ -1,5 +1,6 @@
 package org.example.bookstore.domain;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -20,6 +21,7 @@ public class CartItem {
     private Long id;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JsonBackReference
     private Cart cart;
 
     @ManyToOne(optional = false, fetch = FetchType.EAGER)

@@ -4,6 +4,30 @@ import * as CartActions from './cart.actions';
 
 export const cartReducer = createReducer(
   initialCartState,
+
+  // Loading states for component-dispatched actions
+  on(CartActions.addToCart, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.updateCartItem, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.removeCartItem, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+  on(CartActions.checkoutCart, (state): CartState => ({
+    ...state,
+    loading: true,
+    error: null
+  })),
+
+  // Internal cart creation
   on(CartActions.createCart, (state): CartState => ({
     ...state,
     loading: true,
@@ -20,6 +44,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
+
+  // Load cart
   on(CartActions.loadCart, (state): CartState => ({
     ...state,
     loading: true,
@@ -36,11 +62,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
-  on(CartActions.addItem, (state): CartState => ({
-    ...state,
-    loading: true,
-    error: null
-  })),
+
+  // Add item
   on(CartActions.addItemSuccess, (state, { cart }): CartState => ({
     ...state,
     cart,
@@ -52,11 +75,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
-  on(CartActions.updateItem, (state): CartState => ({
-    ...state,
-    loading: true,
-    error: null
-  })),
+
+  // Update item
   on(CartActions.updateItemSuccess, (state, { cart }): CartState => ({
     ...state,
     cart,
@@ -68,11 +88,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
-  on(CartActions.removeItem, (state): CartState => ({
-    ...state,
-    loading: true,
-    error: null
-  })),
+
+  // Remove item
   on(CartActions.removeItemSuccess, (state, { cart }): CartState => ({
     ...state,
     cart,
@@ -84,11 +101,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
-  on(CartActions.checkout, (state): CartState => ({
-    ...state,
-    loading: true,
-    error: null
-  })),
+
+  // Checkout
   on(CartActions.checkoutSuccess, (state): CartState => ({
     ...state,
     cart: null,
@@ -100,6 +114,8 @@ export const cartReducer = createReducer(
     loading: false,
     error
   })),
+
+  // Clear cart
   on(CartActions.clearCart, (state): CartState => ({
     ...state,
     cart: null,

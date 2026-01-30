@@ -2,12 +2,10 @@ import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/cor
 import { AsyncPipe } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
-import { take } from 'rxjs/operators';
 import { Book } from '../../../../models';
 import * as BooksActions from '../../store/books.actions';
 import * as CartActions from '../../../cart/store/cart.actions';
 import { selectAllBooks, selectBooksLoading, selectBooksError } from '../../store/books.selectors';
-import { selectCart } from '../../../cart/store/cart.selectors';
 
 @Component({
   selector: 'app-book-list',
@@ -29,29 +27,6 @@ export class BookListComponent implements OnInit {
   }
 
   addToCart(bookId: number): void {
-    this.store.select(selectCart).pipe(take(1)).subscribe(cart => {
-      if (!cart) {
-        this.store.dispatch(CartActions.createCart());
-
-        // Wait for cart creation, then add item
-        this.store.select(selectCart).pipe(
-          take(1)
-        ).subscribe(newCart => {
-          if (newCart) {
-            this.store.dispatch(CartActions.addItem({
-              cartId: newCart.id,
-              bookId,
-              quantity: 1
-            }));
-          }
-        });
-      } else {
-        this.store.dispatch(CartActions.addItem({
-          cartId: cart.id,
-          bookId,
-          quantity: 1
-        }));
-      }
-    });
+    this.store.dispatch(CartActions.addToCart({ bookId, quantity: 1 }));
   }
 }

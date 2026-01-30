@@ -1,91 +1,90 @@
 import { createAction, props } from '@ngrx/store';
 import { Cart, Order } from '../../../models';
 
-export const createCart = createAction('[Cart] Create Cart');
+// Simple actions dispatched by components (no cartId needed)
+export const addToCart = createAction(
+  '[Cart] Add To Cart',
+  props<{ bookId: number; quantity: number }>()
+);
+
+export const updateCartItem = createAction(
+  '[Cart] Update Cart Item',
+  props<{ itemId: number; quantity: number }>()
+);
+
+export const removeCartItem = createAction(
+  '[Cart] Remove Cart Item',
+  props<{ itemId: number }>()
+);
+
+export const checkoutCart = createAction('[Cart] Checkout Cart');
+
+export const clearCart = createAction('[Cart] Clear Cart');
+
+// Internal actions used by effects
+export const createCart = createAction('[Cart API] Create Cart');
 
 export const createCartSuccess = createAction(
-  '[Cart] Create Cart Success',
+  '[Cart API] Create Cart Success',
   props<{ cart: Cart }>()
 );
 
 export const createCartFailure = createAction(
-  '[Cart] Create Cart Failure',
+  '[Cart API] Create Cart Failure',
   props<{ error: string }>()
 );
 
 export const loadCart = createAction(
-  '[Cart] Load Cart',
+  '[Cart API] Load Cart',
   props<{ id: number }>()
 );
 
 export const loadCartSuccess = createAction(
-  '[Cart] Load Cart Success',
+  '[Cart API] Load Cart Success',
   props<{ cart: Cart }>()
 );
 
 export const loadCartFailure = createAction(
-  '[Cart] Load Cart Failure',
+  '[Cart API] Load Cart Failure',
   props<{ error: string }>()
 );
 
-export const addItem = createAction(
-  '[Cart] Add Item',
-  props<{ cartId: number; bookId: number; quantity: number }>()
-);
-
 export const addItemSuccess = createAction(
-  '[Cart] Add Item Success',
+  '[Cart API] Add Item Success',
   props<{ cart: Cart }>()
 );
 
 export const addItemFailure = createAction(
-  '[Cart] Add Item Failure',
+  '[Cart API] Add Item Failure',
   props<{ error: string }>()
 );
 
-export const updateItem = createAction(
-  '[Cart] Update Item',
-  props<{ cartId: number; itemId: number; quantity: number }>()
-);
-
 export const updateItemSuccess = createAction(
-  '[Cart] Update Item Success',
+  '[Cart API] Update Item Success',
   props<{ cart: Cart }>()
 );
 
 export const updateItemFailure = createAction(
-  '[Cart] Update Item Failure',
+  '[Cart API] Update Item Failure',
   props<{ error: string }>()
 );
 
-export const removeItem = createAction(
-  '[Cart] Remove Item',
-  props<{ cartId: number; itemId: number }>()
-);
-
 export const removeItemSuccess = createAction(
-  '[Cart] Remove Item Success',
+  '[Cart API] Remove Item Success',
   props<{ cart: Cart }>()
 );
 
 export const removeItemFailure = createAction(
-  '[Cart] Remove Item Failure',
+  '[Cart API] Remove Item Failure',
   props<{ error: string }>()
 );
 
-export const checkout = createAction(
-  '[Cart] Checkout',
-  props<{ cartId: number }>()
-);
-
 export const checkoutSuccess = createAction(
-  '[Cart] Checkout Success',
+  '[Cart API] Checkout Success',
   props<{ order: Order }>()
 );
 
 export const checkoutFailure = createAction(
-  '[Cart] Checkout Failure',
+  '[Cart API] Checkout Failure',
   props<{ error: string }>()
 );
-
-export const clearCart = createAction('[Cart] Clear Cart');

@@ -2,7 +2,6 @@ import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
-import { take } from 'rxjs/operators';
 import { Cart, CartItem } from '../../../../models';
 import * as CartActions from '../../store/cart.actions';
 import {
@@ -33,50 +32,29 @@ export class CartComponent {
   readonly error$: Observable<string | null> = this.store.select(selectCartError);
 
   increaseQuantity(itemId: number, currentQuantity: number): void {
-    this.cart$.pipe(take(1)).subscribe(cart => {
-      if (cart) {
-        this.store.dispatch(CartActions.updateItem({
-          cartId: cart.id,
-          itemId,
-          quantity: currentQuantity + 1
-        }));
-      }
-    });
+    this.store.dispatch(CartActions.updateCartItem({
+      itemId,
+      quantity: currentQuantity + 1
+    }));
   }
 
   decreaseQuantity(itemId: number, currentQuantity: number): void {
-    this.cart$.pipe(take(1)).subscribe(cart => {
-      if (cart) {
-        if (currentQuantity > 1) {
-          this.store.dispatch(CartActions.updateItem({
-            cartId: cart.id,
-            itemId,
-            quantity: currentQuantity - 1
-          }));
-        } else {
-          this.removeItem(itemId);
-        }
-      }
-    });
+    if (currentQuantity > 1) {
+      this.store.dispatch(CartActions.updateCartItem({
+        itemId,
+        quantity: currentQuantity - 1
+      }));
+    } else {
+      this.removeItem(itemId);
+    }
   }
 
   removeItem(itemId: number): void {
-    this.cart$.pipe(take(1)).subscribe(cart => {
-      if (cart) {
-        this.store.dispatch(CartActions.removeItem({
-          cartId: cart.id,
-          itemId
-        }));
-      }
-    });
+    this.store.dispatch(CartActions.removeCartItem({ itemId }));
   }
 
   checkout(): void {
-    this.cart$.pipe(take(1)).subscribe(cart => {
-      if (cart) {
-        this.store.dispatch(CartActions.checkout({ cartId: cart.id }));
-      }
-    });
+    this.store.dispatch(CartActions.checkoutCart());
   }
 
   clearCart(): void {

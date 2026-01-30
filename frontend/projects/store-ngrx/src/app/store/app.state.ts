@@ -1,32 +1,7 @@
-import { Book, Cart } from '../models';
-
-export interface BookState {
-  books: Book[];
-  selectedBook: Book | null;
-  loading: boolean;
-  error: string | null;
-}
-
-export interface CartState {
-  cart: Cart | null;
-  loading: boolean;
-  error: string | null;
-}
+import { BookState } from '../features/books/store/books.state';
+import { CartState } from '../features/cart/store/cart.state';
 
 export interface AppState {
   books: BookState;
   cart: CartState;
 }
-
-export const initialBookState: BookState = {
-  books: [],
-  selectedBook: null,
-  loading: false,
-  error: null
-};
-
-export const initialCartState: CartState = {
-  cart: null,
-  loading: false,
-  error: null
-};

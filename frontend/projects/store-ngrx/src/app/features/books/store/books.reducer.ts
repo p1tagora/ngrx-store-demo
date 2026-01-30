@@ -1,5 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
-import { BookState, initialBookState } from '../app.state';
+import { BookState, initialBookState } from './books.state';
 import * as BooksActions from './books.actions';
 
 export const booksReducer = createReducer(

@@ -1,5 +1,5 @@
 import { createAction, props } from '@ngrx/store';
-import { Book } from '../../models';
+import { Book } from '../../../models';
 
 export const loadBooks = createAction('[Books] Load Books');
 

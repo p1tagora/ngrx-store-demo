@@ -2,9 +2,8 @@ import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
-import { BookListComponent } from './components/book-list/book-list.component';
-import { CartComponent } from './components/cart/cart.component';
-import { selectCartItemCount } from './store/cart/cart.selectors';
+import { BookListComponent } from './features/books';
+import { CartComponent, selectCartItemCount } from './features/cart';
 
 @Component({
   selector: 'app-root',

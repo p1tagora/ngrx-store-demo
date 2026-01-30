@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { CartService } from '../../services/cart.service';
+import { CartService } from '../services/cart.service';
 import * as CartActions from './cart.actions';
 
 @Injectable()
@@ -13,7 +13,11 @@ export class CartEffects {
       switchMap(() =>
         this.cartService.createCart().pipe(
           map(cart => CartActions.createCartSuccess({ cart })),
-          catchError(error => of(CartActions.createCartFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Create Cart Error:', error);
+            return of(CartActions.createCartFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -25,7 +29,11 @@ export class CartEffects {
       switchMap(({ id }) =>
         this.cartService.getCart(id).pipe(
           map(cart => CartActions.loadCartSuccess({ cart })),
-          catchError(error => of(CartActions.loadCartFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Load Cart Error:', error);
+            return of(CartActions.loadCartFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -37,7 +45,11 @@ export class CartEffects {
       switchMap(({ cartId, bookId, quantity }) =>
         this.cartService.addItem(cartId, { bookId, quantity }).pipe(
           map(cart => CartActions.addItemSuccess({ cart })),
-          catchError(error => of(CartActions.addItemFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Add Item Error:', error);
+            return of(CartActions.addItemFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -49,7 +61,11 @@ export class CartEffects {
       switchMap(({ cartId, itemId, quantity }) =>
         this.cartService.updateItem(cartId, itemId, { quantity }).pipe(
           map(cart => CartActions.updateItemSuccess({ cart })),
-          catchError(error => of(CartActions.updateItemFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Update Item Error:', error);
+            return of(CartActions.updateItemFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -61,7 +77,11 @@ export class CartEffects {
       switchMap(({ cartId, itemId }) =>
         this.cartService.removeItem(cartId, itemId).pipe(
           map(cart => CartActions.removeItemSuccess({ cart })),
-          catchError(error => of(CartActions.removeItemFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Remove Item Error:', error);
+            return of(CartActions.removeItemFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -73,7 +93,11 @@ export class CartEffects {
       switchMap(({ cartId }) =>
         this.cartService.checkout(cartId).pipe(
           map(order => CartActions.checkoutSuccess({ order })),
-          catchError(error => of(CartActions.checkoutFailure({ error: error.message })))
+          catchError(error => {
+            const errorMessage = error.error?.message || error.message || 'Unknown error';
+            console.error('[Cart] Checkout Error:', error);
+            return of(CartActions.checkoutFailure({ error: errorMessage }));
+          })
         )
       )
     )

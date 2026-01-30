@@ -3,11 +3,11 @@ import { AsyncPipe } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
 import { take } from 'rxjs/operators';
-import { Book } from '../../models';
-import * as BooksActions from '../../store/books/books.actions';
-import * as CartActions from '../../store/cart/cart.actions';
-import { selectAllBooks, selectBooksLoading, selectBooksError } from '../../store/books/books.selectors';
-import { selectCart } from '../../store/cart/cart.selectors';
+import { Book } from '../../../../models';
+import * as BooksActions from '../../store/books.actions';
+import * as CartActions from '../../../cart/store/cart.actions';
+import { selectAllBooks, selectBooksLoading, selectBooksError } from '../../store/books.selectors';
+import { selectCart } from '../../../cart/store/cart.selectors';
 
 @Component({
   selector: 'app-book-list',

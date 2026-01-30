@@ -1,5 +1,5 @@
 import { createAction, props } from '@ngrx/store';
-import { Cart, CartItem, Order } from '../../models';
+import { Cart, Order } from '../../../models';
 
 export const createCart = createAction('[Cart] Create Cart');
 

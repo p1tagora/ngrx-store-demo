@@ -1,5 +1,5 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
-import { BookState } from '../app.state';
+import { BookState } from './books.state';
 
 export const selectBooksState = createFeatureSelector<BookState>('books');
 

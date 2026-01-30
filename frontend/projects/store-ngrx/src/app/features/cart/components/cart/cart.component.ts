@@ -3,8 +3,8 @@ import { AsyncPipe } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
 import { take } from 'rxjs/operators';
-import { Cart, CartItem } from '../../models';
-import * as CartActions from '../../store/cart/cart.actions';
+import { Cart, CartItem } from '../../../../models';
+import * as CartActions from '../../store/cart.actions';
 import {
   selectCart,
   selectCartItems,
@@ -12,7 +12,7 @@ import {
   selectCartItemCount,
   selectCartLoading,
   selectCartError
-} from '../../store/cart/cart.selectors';
+} from '../../store/cart.selectors';
 
 @Component({
   selector: 'app-cart',

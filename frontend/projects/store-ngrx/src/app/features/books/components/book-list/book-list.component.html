@@ -24,7 +24,7 @@
             <p class="description">{{ book.description }}</p>
             <p class="isbn">ISBN: {{ book.isbn }}</p>
             <div class="book-footer">
-              <span class="price">\${{ book.price.toFixed(2) }}</span>
+              <span class="price">${{ book.price.toFixed(2) }}</span>
               <span class="stock" [class.low-stock]="book.stock < 5">
                 Stock: {{ book.stock }}
               </span>

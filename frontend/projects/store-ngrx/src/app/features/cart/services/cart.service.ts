@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Cart, CartItem, Order } from '../models';
+import { Cart, Order } from '../../../models';
 
 export interface AddItemRequest {
   bookId: number;

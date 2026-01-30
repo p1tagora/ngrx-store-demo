@@ -1,5 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
-import { CartState, initialCartState } from '../app.state';
+import { CartState, initialCartState } from './cart.state';
 import * as CartActions from './cart.actions';
 
 export const cartReducer = createReducer(

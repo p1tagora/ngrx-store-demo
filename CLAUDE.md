@@ -5,8 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 This repository demonstrates a comparison between **Classic NgRx Store** and **NgRx Signal Store** using a bookstore application. The project consists of:
-- **Backend**: Spring Boot 3.3.3 REST API with H2 in-memory database
+- **Backend**: Spring Boot 3.3.3 REST API with H2 in-memory database (Java 21)
 - **Frontend**: Angular 20.3.15 workspace with two applications running side-by-side
+  - **store-ngrx** (port 4200): Fully implemented with classic NgRx pattern
+  - **store-signals** (port 4300): Placeholder, ready for Signal Store implementation
 
 ## Common Commands
 
@@ -112,18 +114,34 @@ Orders:
 ```
 frontend/
 ├── projects/
-│   ├── store-ngrx/       # Classic NgRx Store application (port 4200)
-│   └── store-signals/    # NgRx Signal Store application (port 4300)
+│   ├── store-ngrx/              # Classic NgRx Store (port 4200) - FULLY IMPLEMENTED
+│   │   └── src/app/
+│   │       ├── store/           # Global state (AppState interface)
+│   │       ├── features/
+│   │       │   ├── books/
+│   │       │   │   ├── store/           # actions, reducer, effects, selectors, state
+│   │       │   │   ├── services/        # BookService (HTTP client)
+│   │       │   │   └── components/      # BookListComponent
+│   │       │   └── cart/
+│   │       │       ├── store/           # actions, reducer, effects, selectors, state
+│   │       │       ├── services/        # CartService (HTTP client)
+│   │       │       └── components/      # CartComponent
+│   │       ├── models/          # Book, Cart, CartItem, Order interfaces
+│   │       └── core/            # Error interceptor
+│   └── store-signals/           # Signal Store (port 4300) - PLACEHOLDER
 ├── angular.json          # Angular workspace config
 ├── package.json          # Dependencies and scripts
 └── proxy.conf.json       # Dev proxy to backend
 ```
 
 **Current Status:**
-- Both applications are "hello world" placeholders
-- `store-ngrx` uses standalone components with routing configured
-- `store-signals` demonstrates basic signal usage with `signal()` and `computed()`
-- Both apps are ready for full bookstore implementation
+- **`store-ngrx`**: Fully implemented bookstore with complete NgRx architecture
+  - Feature-based state management (books and cart features)
+  - Complete CRUD operations for books
+  - Shopping cart with add/update/remove/checkout functionality
+  - Error handling and loading states
+  - OnPush change detection for performance
+- **`store-signals`**: Basic placeholder, ready for Signal Store implementation
 
 **Key Architectural Differences:**
 
@@ -138,13 +156,25 @@ frontend/
 | **Learning Curve** | Steeper | More intuitive for Angular devs |
 | **Structure** | `actions.ts`, `reducers.ts`, `effects.ts`, `selectors.ts` | Single `*.store.ts` file |
 
-**Expected Implementation Pattern (Classic NgRx):**
+**Implementation Pattern (Classic NgRx - IMPLEMENTED):**
 ```typescript
-// actions → reducers → state → selectors → view
-// API calls → effects → actions → reducers
+// Component → dispatch action → Effect → API call →
+//   success/failure action → Reducer → new state →
+//   Selector → Component (via Observable)
+
+Example flow:
+1. User clicks "Add to Cart" button
+2. Component dispatches addToCart({ bookId, quantity })
+3. Effect intercepts action, checks if cart exists
+4. If no cart: creates cart, then adds item
+5. If cart exists: directly adds item via API
+6. On success: dispatches addItemSuccess({ cart })
+7. Reducer updates state with new cart
+8. Selectors recompute (selectCartItemCount, selectCartTotal, etc.)
+9. Component template updates via async pipe
 ```
 
-**Expected Implementation Pattern (Signal Store):**
+**Implementation Pattern (Signal Store - TODO):**
 ```typescript
 // signal state → computed values → methods → view
 // API calls → methods → signal updates
@@ -155,8 +185,59 @@ frontend/
 - RxJS 7.8.1
 - TypeScript 5.9.3
 - Node 18.13+, npm 9+
+- @ngrx/store 21.0.1
+- @ngrx/effects 21.0.1
+- @ngrx/store-devtools 21.0.1
 
-**Note:** Classic NgRx Store requires `@ngrx/store`, `@ngrx/effects`, `@ngrx/store-devtools` packages to be added.
+### store-ngrx Implementation Details
+
+**Books Feature State:**
+```typescript
+interface BookState {
+  books: Book[];           // All books from API
+  selectedBook: Book | null;
+  loading: boolean;
+  error: string | null;
+}
+```
+
+**Books Actions:**
+- `loadBooks` / `loadBooksSuccess` / `loadBooksFailure`
+- `loadBook` / `loadBookSuccess` / `loadBookFailure`
+- `clearSelectedBook`
+
+**Cart Feature State:**
+```typescript
+interface CartState {
+  cart: Cart | null;      // Current cart with items
+  loading: boolean;
+  error: string | null;
+}
+```
+
+**Cart Actions:**
+- Component actions: `addToCart`, `updateCartItem`, `removeCartItem`, `checkoutCart`, `clearCart`
+- API actions: `createCart`, `loadCart`, `addItemSuccess`, `updateItemSuccess`, `removeItemSuccess`, `checkoutSuccess` (with corresponding failure actions)
+
+**Key Cart Effects Logic:**
+- `addToCart$`: Checks if cart exists; creates cart if needed before adding item
+- `updateCartItem$`: Gets current cart from store, updates item quantity via API
+- `removeCartItem$`: Removes item from cart, updates state
+- `checkoutCart$`: Creates order, marks cart as checked out
+
+**Selectors:**
+- Books: `selectAllBooks`, `selectSelectedBook`, `selectBooksLoading`, `selectBooksError`
+- Cart: `selectCart`, `selectCartItems`, `selectCartTotal`, `selectCartItemCount`, `selectCartLoading`, `selectCartError`
+
+**Components:**
+- `BookListComponent`: Displays books, dispatches `addToCart` action on button click
+- `CartComponent`: Displays cart items, handles +/- quantity, remove item, checkout, clear cart
+- `AppComponent`: Main layout with tab navigation between Books and Cart views, displays cart item count badge
+
+**Services:**
+- `BookService`: HTTP client for `/api/books/*` endpoints
+- `CartService`: HTTP client for `/api/carts/*` endpoints
+- Error interceptor for consistent error handling
 
 ## Development Workflow
 

@@ -5,31 +5,26 @@
   </header>
 
   <nav class="tabs">
-    <button
+    <a
       class="tab"
-      [class.active]="activeTab === 'books'"
-      (click)="setActiveTab('books')">
+      routerLink="/books"
+      routerLinkActive="active">
       Books
-    </button>
-    <button
+    </a>
+    <a
       class="tab"
-      [class.active]="activeTab === 'cart'"
-      (click)="setActiveTab('cart')">
+      routerLink="/cart"
+      routerLinkActive="active">
       Cart
       @if ((cartItemCount$ | async)! > 0) {
         <span class="badge">
           {{ cartItemCount$ | async }}
         </span>
       }
-    </button>
+    </a>
   </nav>
 
   <main class="app-content">
-    @if (activeTab === 'books') {
-      <app-book-list></app-book-list>
-    }
-    @if (activeTab === 'cart') {
-      <app-cart></app-cart>
-    }
+    <router-outlet></router-outlet>
   </main>
 </div>

@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { BookService } from '../services/book.service';
 import * as BooksActions from './books.actions';
+import * as CartActions from '../../cart/store/cart.actions';
 
 @Injectable()
 export class BooksEffects {
@@ -36,6 +37,13 @@ export class BooksEffects {
           })
         )
       )
+    )
+  );
+
+  reloadBooksOnCheckout$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(CartActions.checkoutSuccess),
+      map(() => BooksActions.loadBooks())
     )
   );
 

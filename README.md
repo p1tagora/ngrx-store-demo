@@ -6,7 +6,7 @@ This repository demonstrates the comparison between **Classic NgRx Store** and *
 
 - **Backend**: Spring Boot 3.3.3 with H2 in-memory database - **READY**
 - **store-ngrx** (Classic NgRx): **FULLY IMPLEMENTED** - Complete bookstore with state management
-- **store-signals** (Signal Store): **PLACEHOLDER** - Ready for implementation
+- **store-signals** (Signal Store): **FULLY IMPLEMENTED** - Complete bookstore with signal-based state management
 
 ## Structure
 ```
@@ -25,7 +25,12 @@ ngrx-store-demo/
 │  │  │     ├─ features/cart/          # Cart feature (store, service, components)
 │  │  │     ├─ models/                 # TypeScript interfaces
 │  │  │     └─ store/                  # Global AppState
-│  │  └─ store-signals/                # Signal Store (port 4300) 📝 PLACEHOLDER
+│  │  └─ store-signals/                # Signal Store (port 4300) ✅ IMPLEMENTED
+│  │     └─ src/app/
+│  │        ├─ features/books/         # Books feature (store, service, components)
+│  │        ├─ features/cart/          # Cart feature (store, service, components)
+│  │        ├─ models/                 # TypeScript interfaces
+│  │        └─ core/                   # Error interceptor
 │  └─ proxy.conf.json                  # Dev proxy to backend
 └─ README.md
 ```
@@ -34,7 +39,9 @@ ngrx-store-demo/
 - **Java 21** (required by Spring Boot 3.3.3)
 - **Node.js 18.13+** and **npm 9+**
 
-## NgRx Architecture Overview (store-ngrx)
+## Architecture Overview
+
+### Classic NgRx Store (store-ngrx)
 
 The classic NgRx Store follows the Redux pattern:
 
@@ -61,6 +68,33 @@ Component → Action → Effect → API Call →
 - Time-travel debugging with Redux DevTools
 - Side effects isolated in Effects
 - Easy testing (actions and reducers are pure functions)
+
+### NgRx Signal Store (store-signals)
+
+The Signal Store uses functional composition with Angular Signals:
+
+```
+Component → Store Method → rxMethod pipe → API Call →
+  patchState → Signals update → computed() recompute →
+  Template auto-refreshes (via signal reads)
+```
+
+**Example: Adding a book to cart**
+1. User clicks "Add to Cart" button
+2. Component calls `cartStore.addToCart({ bookId, quantity })`
+3. `rxMethod` reads current cart via `store.cart()` signal
+4. If no cart exists: calls API to create cart, then adds item
+5. If cart exists: directly calls API to add item
+6. On API success: `patchState(store, { cart: updatedCart, loading: false })`
+7. Computed signals like `cartItemCount` and `booksWithAvailableStock` recompute automatically
+8. Component template updates via signal reads — no subscriptions needed
+
+**Key Benefits:**
+- Dramatically less boilerplate (1 store file per feature vs 5)
+- No actions, reducers, or effects files — methods are the API
+- Signal-based templates — no AsyncPipe, no Observable subscriptions
+- Fine-grained change detection (only affected DOM nodes update)
+- Cross-store reactivity via `inject()` in `withComputed`
 
 ## Backend (Spring Boot)
 From project root, run the backend using the module in `backend/`:
@@ -123,8 +157,24 @@ Classic NgRx Store implementation with:
 - **Performance**: OnPush change detection strategy
 - **DevTools**: Redux DevTools integration for time-travel debugging
 
-### store-signals (Placeholder)
-Ready for NgRx Signal Store implementation with the same features.
+### store-signals (Fully Implemented)
+NgRx Signal Store implementation with:
+- **Functional composition**: `signalStore()` with `withState`, `withComputed`, `withMethods`
+- **Same features as store-ngrx**: Browse books, manage cart, checkout
+- **Books feature**:
+  - Load and display all books
+  - Cross-store `booksWithAvailableStock` computed signal (injects CartStore)
+  - Loading and error states
+- **Cart feature**:
+  - Add books to cart (creates cart on first add)
+  - Update item quantities (+/-)
+  - Remove items from cart
+  - Real-time cart total and item count via computed signals
+  - Checkout with order creation
+- **Signal-based templates**: No AsyncPipe, direct signal reads in templates
+- **UI**: Tab-based navigation with teal color scheme, cart badge with item count
+- **Performance**: OnPush change detection + fine-grained signal reactivity
+- **Minimal bootstrap**: Only `provideRouter` + `provideHttpClient` (stores are `providedIn: 'root'`)
 
 ## Technical Details
 
@@ -135,11 +185,12 @@ Ready for NgRx Signal Store implementation with the same features.
 - Lombok
 - Bean Validation
 
-### Frontend Tech Stack (store-ngrx)
+### Frontend Tech Stack
 - Angular 20.3.15
-- @ngrx/store 21.0.1
-- @ngrx/effects 21.0.1
-- @ngrx/store-devtools 21.0.1
+- @ngrx/store 21.0.1 (store-ngrx)
+- @ngrx/effects 21.0.1 (store-ngrx)
+- @ngrx/store-devtools 21.0.1 (store-ngrx)
+- @ngrx/signals 20.1.0 (store-signals)
 - RxJS 7.8.1
 - TypeScript 5.9.3
 - Standalone components (no NgModules)

@@ -1,0 +1,52 @@
+<div class="book-list-container">
+  <h2>Available Books</h2>
+
+  @if (booksStore.loading()) {
+    <div class="loading">Loading books...</div>
+  }
+
+  @if (booksStore.error(); as error) {
+    <div class="error">
+      Error: {{ error }}
+    </div>
+  }
+
+  @if (!booksStore.loading()) {
+    <div class="books-grid">
+      @for (book of booksStore.booksWithAvailableStock(); track book.id) {
+        <div class="book-card">
+          <div class="book-header">
+            <h3>{{ book.title }}</h3>
+            <p class="author">by {{ book.author }}</p>
+          </div>
+
+          <div class="book-details">
+            <p class="description">{{ book.description }}</p>
+            <p class="isbn">ISBN: {{ book.isbn }}</p>
+            <div class="book-footer">
+              <span class="price">${{ book.price.toFixed(2) }}</span>
+              <span class="stock" [class.low-stock]="book.stock < 5">
+                Stock: {{ book.stock }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            class="add-to-cart-btn"
+            (click)="addToCart(book.id)"
+            [disabled]="book.stock === 0">
+            @if (book.stock === 0) {
+              Out of Stock
+            } @else {
+              Add to Cart
+            }
+          </button>
+        </div>
+      } @empty {
+        <div class="no-books">
+          No books available at the moment.
+        </div>
+      }
+    </div>
+  }
+</div>

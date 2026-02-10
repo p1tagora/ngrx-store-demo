@@ -8,7 +8,7 @@ This repository demonstrates a comparison between **Classic NgRx Store** and **N
 - **Backend**: Spring Boot 3.3.3 REST API with H2 in-memory database (Java 21)
 - **Frontend**: Angular 20.3.15 workspace with two applications running side-by-side
   - **store-ngrx** (port 4200): Fully implemented with classic NgRx pattern
-  - **store-signals** (port 4300): Placeholder, ready for Signal Store implementation
+  - **store-signals** (port 4300): Fully implemented with NgRx Signal Store pattern
 
 ## Common Commands
 
@@ -128,7 +128,19 @@ frontend/
 │   │       │       └── components/      # CartComponent
 │   │       ├── models/          # Book, Cart, CartItem, Order interfaces
 │   │       └── core/            # Error interceptor
-│   └── store-signals/           # Signal Store (port 4300) - PLACEHOLDER
+│   └── store-signals/           # Signal Store (port 4300) - FULLY IMPLEMENTED
+│       └── src/app/
+│           ├── features/
+│           │   ├── books/
+│           │   │   ├── store/           # BooksStore (single signalStore file)
+│           │   │   ├── services/        # BookService (HTTP client)
+│           │   │   └── components/      # BookListComponent
+│           │   └── cart/
+│           │       ├── store/           # CartStore (single signalStore file)
+│           │       ├── services/        # CartService (HTTP client)
+│           │       └── components/      # CartComponent
+│           ├── models/          # Book, Cart, CartItem, Order interfaces
+│           └── core/            # Error interceptor
 ├── angular.json          # Angular workspace config
 ├── package.json          # Dependencies and scripts
 └── proxy.conf.json       # Dev proxy to backend
@@ -141,7 +153,13 @@ frontend/
   - Shopping cart with add/update/remove/checkout functionality
   - Error handling and loading states
   - OnPush change detection for performance
-- **`store-signals`**: Basic placeholder, ready for Signal Store implementation
+- **`store-signals`**: Fully implemented bookstore with NgRx Signal Store architecture
+  - Feature-based signal stores (books and cart features)
+  - Same functionality as store-ngrx using `signalStore()` composition
+  - No actions/reducers/effects — methods + `rxMethod` + `patchState` replace them
+  - Cross-store reactivity (BooksStore injects CartStore for available stock)
+  - Signal-based templates (no AsyncPipe, no Observables in components)
+  - OnPush change detection, teal color scheme (#009688/#00897b)
 
 **Key Architectural Differences:**
 
@@ -174,10 +192,20 @@ Example flow:
 9. Component template updates via async pipe
 ```
 
-**Implementation Pattern (Signal Store - TODO):**
+**Implementation Pattern (Signal Store - IMPLEMENTED):**
 ```typescript
-// signal state → computed values → methods → view
-// API calls → methods → signal updates
+// signalStore → withState → withComputed → withMethods → Component
+// Methods use rxMethod + patchState (no actions, no reducers, no effects files)
+
+Example flow:
+1. User clicks "Add to Cart" button
+2. Component calls cartStore.addToCart({ bookId, quantity })
+3. rxMethod checks if cart exists via store.cart() signal
+4. If no cart: creates cart via API, then adds item
+5. If cart exists: directly adds item via API
+6. On success: patchState(store, { cart: updatedCart, loading: false })
+7. Computed signals recompute (cartItemCount, cartTotal, booksWithAvailableStock)
+8. Component template updates automatically via signal reads
 ```
 
 **Dependencies:**
@@ -188,6 +216,7 @@ Example flow:
 - @ngrx/store 21.0.1
 - @ngrx/effects 21.0.1
 - @ngrx/store-devtools 21.0.1
+- @ngrx/signals 20.1.0
 
 ### store-ngrx Implementation Details
 
@@ -238,6 +267,57 @@ interface CartState {
 - `BookService`: HTTP client for `/api/books/*` endpoints
 - `CartService`: HTTP client for `/api/carts/*` endpoints
 - Error interceptor for consistent error handling
+
+### store-signals Implementation Details
+
+**Books Signal Store (`features/books/store/books.store.ts`):**
+```typescript
+// Single file replaces: books.state.ts, books.actions.ts, books.reducer.ts,
+//                        books.effects.ts, books.selectors.ts
+export const BooksStore = signalStore(
+  { providedIn: 'root' },
+  withState<BookState>({ books: [], selectedBook: null, loading: false, error: null }),
+  withComputed((store) => {
+    const cartStore = inject(CartStore);  // Cross-store dependency
+    return {
+      booksWithAvailableStock: computed(() => /* adjusts stock by cart quantities */)
+    };
+  }),
+  withMethods((store) => ({
+    loadBooks: rxMethod<void>(pipe(switchMap(() => bookService.getBooks()), ...)),
+    loadBook: rxMethod<number>(pipe(switchMap((id) => bookService.getBook(id)), ...)),
+    clearSelectedBook(): void { patchState(store, { selectedBook: null }); }
+  }))
+);
+```
+
+**Cart Signal Store (`features/cart/store/cart.store.ts`):**
+```typescript
+export const CartStore = signalStore(
+  { providedIn: 'root' },
+  withState<CartState>({ cart: null, loading: false, error: null }),
+  withComputed((store) => ({
+    cartItems: computed(() => store.cart()?.items ?? []),
+    cartItemCount: computed(() => /* sum of item quantities */),
+    cartTotal: computed(() => /* sum of item lineTotals */)
+  })),
+  withMethods((store) => ({
+    addToCart: rxMethod<{ bookId, quantity }>(/* creates cart if needed, then adds item */),
+    updateCartItem: rxMethod<{ itemId, quantity }>(...),
+    removeCartItem: rxMethod<{ itemId }>(...),
+    checkout: rxMethod<void>(...),
+    clearCart(): void { patchState(store, { cart: null, error: null }); }
+  }))
+);
+```
+
+**Key Differences from store-ngrx:**
+- No `store/` directory at app level — no centralized AppState, no cross-feature selectors file
+- Each feature has **1 store file** instead of 5 (state + actions + reducer + effects + selectors)
+- Components inject stores directly, access signals as function calls — no `Observable`, no `AsyncPipe`
+- `main.ts` needs only `provideRouter` + `provideHttpClient` — no `provideStore`, `provideEffects`, `provideStoreDevtools`
+- Cross-store logic lives inside BooksStore's `withComputed` (injects CartStore)
+- Books reload on navigation: `BookListComponent.ngOnInit` calls `loadBooks()` each time the route activates
 
 ## Development Workflow
 

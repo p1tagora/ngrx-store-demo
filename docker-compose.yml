@@ -1,0 +1,53 @@
+# Local stack for trying out the Docker images. Production deployment targets Kubernetes/Argo CD;
+# this file is only for running everything on one machine.
+#
+#   docker compose up --build        # build images and start
+#   docker compose down              # stop and remove containers
+#
+# Apps:  http://localhost:4200 (store-ngrx)   http://localhost:4300 (store-signals)
+# API:   http://localhost:8080/api/books      H2 console: http://localhost:8080/h2-console
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: bookstore-backend:local
+    environment:
+      # Must match the URLs you open in the browser (see the ports of the frontend services below)
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:4300
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  store-ngrx:
+    build:
+      context: ./frontend
+      args:
+        APP: store-ngrx
+    image: bookstore-store-ngrx:local
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "4200:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  store-signals:
+    build:
+      context: ./frontend
+      args:
+        APP: store-signals
+    image: bookstore-store-signals:local
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "4300:8080"
+    depends_on:
+      backend:
+        condition: service_healthy

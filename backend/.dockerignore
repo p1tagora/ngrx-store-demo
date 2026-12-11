@@ -1,0 +1,8 @@
+target/
+out/
+.mvn/
+*.iml
+.idea/
+.DS_Store
+Dockerfile
+.dockerignore

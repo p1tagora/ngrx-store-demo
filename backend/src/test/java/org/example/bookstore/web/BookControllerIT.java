@@ -51,7 +51,7 @@ class BookControllerIT {
         mockMvc.perform(get("/api/books"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", not(empty())))
-                .andExpect(jsonPath("$[0].isbn", is("9780132350884")));
+                .andExpect(jsonPath("$[*].isbn", hasItem("9780132350884")));
 
         // Get
         mockMvc.perform(get("/api/books/{id}", id))

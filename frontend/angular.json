@@ -19,14 +19,33 @@
             "styles": ["projects/store-ngrx/src/styles.css"],
             "scripts": [],
             "tsConfig": "projects/store-ngrx/tsconfig.app.json"
-          }
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "budgets": [
+                { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
+                { "type": "anyComponentStyle", "maximumWarning": "4kB", "maximumError": "8kB" }
+              ]
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "store-ngrx:build",
             "proxyConfig": "proxy.conf.json"
-          }
+          },
+          "configurations": {
+            "production": { "buildTarget": "store-ngrx:build:production" },
+            "development": { "buildTarget": "store-ngrx:build:development" }
+          },
+          "defaultConfiguration": "development"
         }
       }
     },
@@ -47,14 +66,33 @@
             "styles": ["projects/store-signals/src/styles.css"],
             "scripts": [],
             "tsConfig": "projects/store-signals/tsconfig.app.json"
-          }
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "budgets": [
+                { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
+                { "type": "anyComponentStyle", "maximumWarning": "4kB", "maximumError": "8kB" }
+              ]
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "store-signals:build",
             "proxyConfig": "proxy.conf.json"
-          }
+          },
+          "configurations": {
+            "production": { "buildTarget": "store-signals:build:production" },
+            "development": { "buildTarget": "store-signals:build:development" }
+          },
+          "defaultConfiguration": "development"
         }
       }
     }

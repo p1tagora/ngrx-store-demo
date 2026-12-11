@@ -8,3 +8,6 @@ INSERT INTO books (id, title, author, isbn, price, stock, description) VALUES
 (6, 'Head First Design Patterns', 'Eric Freeman, Elisabeth Robson', '978-0596007126', 34.99, 18, 'A Brain-Friendly Guide'),
 (7, 'Effective Java', 'Joshua Bloch', '978-0134685991', 45.99, 14, 'Programming Language Guide'),
 (8, 'You Don''t Know JS', 'Kyle Simpson', '978-1491924464', 29.99, 25, 'Scope & Closures');
+
+-- Explicit IDs above don't advance the identity sequence; move it past the seeded rows
+ALTER TABLE books ALTER COLUMN id RESTART WITH 9;

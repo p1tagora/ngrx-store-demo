@@ -7,30 +7,53 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This repository demonstrates a comparison between **Classic NgRx Store** and **NgRx Signal Store** using a bookstore application. The project consists of:
 - **Backend**: Spring Boot 3.3.3 REST API with H2 in-memory database (Java 21)
 - **Frontend**: Angular 20.3.15 workspace with two applications running side-by-side
-  - **store-ngrx** (port 4200): Fully implemented with classic NgRx pattern
-  - **store-signals** (port 4300): Fully implemented with NgRx Signal Store pattern
+  - **store-ngrx** (port 4200): Classic NgRx pattern (actions/reducers/effects/selectors)
+  - **store-signals** (port 4300): NgRx Signal Store pattern (`signalStore()` composition)
+- **Docs**: `README.md` (user-facing overview) and `presentation.md` (slides on Redux, NgRx Store and Signal Store)
+
+Both apps implement the same features: browse books, add to cart, change quantity, remove items, clear cart, checkout.
 
 ## Common Commands
 
 ### Backend (Spring Boot)
 
-Run the backend from project root:
+There is **no Maven wrapper** (`mvnw`) in the repo — use a locally installed `mvn`.
+
 ```bash
 cd backend
-../mvnw spring-boot:run
+mvn spring-boot:run
+```
+
+**JDK 21 is required.** Lombok 1.18.30 (pinned in `pom.xml`) fails to compile on newer JDKs (e.g. JDK 25 fails with `ExceptionInInitializerError: com.sun.tools.javac.code.TypeTag :: UNKNOWN`). If the default `java` is newer, point Maven at a JDK 21:
+```bash
+JAVA_HOME=$(/usr/libexec/java_home -v 21) mvn spring-boot:run   # macOS
 ```
 
 Backend runs on `http://localhost:8080` with CORS enabled for ports 4200 and 4300.
 
-H2 Console available at: `http://localhost:8080/h2-console`
+H2 Console available at: `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:bookstore`, user `sa`, empty password).
+
+#### Backend tests
+
+```bash
+cd backend
+mvn test                          # runs only *Test classes (BookServiceTest)
+mvn test -Dtest='*Test,*IT'       # also runs the *IT integration tests
+mvn test -Dtest=CartControllerIT  # single test class
+```
+
+- `BookServiceTest` — unit test with a mocked `BookRepository`
+- `BookControllerIT`, `CartControllerIT` — `@SpringBootTest` + MockMvc integration tests
+
+There is no Failsafe plugin configured, so `*IT` classes are **not** picked up by a plain `mvn test`/`mvn verify`. The integration tests run against the seeded database, so don't assume an empty `books` table or fixed list positions.
 
 ### Frontend (Angular Workspace)
 
 From the `frontend/` directory:
 
 ```bash
-# Install dependencies (first time)
-npm install
+# Install dependencies (first time) — --legacy-peer-deps is required, see below
+npm install --legacy-peer-deps
 
 # Run classic NgRx app on port 4200
 npm run start:ngrx
@@ -38,12 +61,16 @@ npm run start:ngrx
 # Run Signal Store app on port 4300
 npm run start:signals
 
-# Build applications
+# Build applications (output: frontend/dist/store-ngrx, frontend/dist/store-signals)
 npm run build:ngrx
 npm run build:signals
 ```
 
+No test runner or linter is configured for the frontend (no `test`/`lint` targets in `angular.json`).
+
 Both apps proxy `/api/*` requests to `http://localhost:8080` via `frontend/proxy.conf.json`.
+
+**Node version:** `^20.19.0 || ^22.12.0 || >=24.0.0` (Angular 20's requirement, mirrored in `package.json` `engines`); npm 9+.
 
 ## Architecture
 
@@ -51,62 +78,69 @@ Both apps proxy `/api/*` requests to `http://localhost:8080` via `frontend/proxy
 
 **Technology Stack:**
 - Java 21
-- Spring Boot 3.3.3
-- Spring Data JPA
-- H2 Database (in-memory)
-- Lombok for boilerplate reduction
+- Spring Boot 3.3.3 (web, data-jpa, validation)
+- H2 Database (in-memory, `ddl-auto=update`, seeded from `data.sql`)
+- Lombok 1.18.30
 
 **Package Structure:**
 ```
 org.example.bookstore/
 ├── domain/          # JPA entities (Book, Cart, CartItem, Order, CartStatus)
-├── repository/      # Spring Data JPA repositories
+├── repository/      # Spring Data JPA repositories (Book, Cart, CartItem, Order)
 ├── service/         # Business logic layer (BookService, CartService)
 ├── web/             # REST controllers (BookController, CartController, OrderController)
-│   └── dto/         # Request/response DTOs
-├── exception/       # Custom exceptions and GlobalExceptionHandler
-└── config/          # Configuration (WebConfig for CORS)
+│   └── dto/         # Request DTOs only (AddCartItemRequest, UpdateCartItemRequest)
+├── exception/       # NotFoundException, BadRequestException, GlobalExceptionHandler
+└── config/          # WebConfig (CORS)
 ```
 
+Controllers return JPA entities directly (no response DTOs). `BookController` also accepts the `Book` entity as its request body. `OrderController` uses `OrderRepository` directly (no service).
+
 **Key Domain Models:**
-- **Book**: title, author, isbn (unique), price, stock, description
-- **Cart**: status (OPEN/CHECKED_OUT), items (one-to-many CartItem)
-- **CartItem**: book, quantity, unitPrice (snapshot), lineTotal (computed)
+- **Book**: title, author, isbn (unique), price, stock, description, createdAt, updatedAt
+- **Cart**: status (OPEN/CHECKED_OUT), items (one-to-many CartItem, `@JsonManagedReference`), createdAt, updatedAt
+- **CartItem**: book (eager), quantity, unitPrice (price snapshot at add time), lineTotal (`@Transient` computed getter)
 - **Order**: cart (one-to-one), totalAmount, createdAt
+
+**Seed data:** `backend/src/main/resources/data.sql` inserts 8 books (IDs 1–8) on startup, then restarts the `books.id` identity at 9 (explicit IDs don't advance it). Keep that `ALTER TABLE ... RESTART WITH` in sync if you add seed rows.
 
 **REST API Endpoints:**
 ```
 Books:
   GET    /api/books              # List all books
   GET    /api/books/{id}         # Get book by ID
-  POST   /api/books              # Create book
+  POST   /api/books              # Create book (201)
   PUT    /api/books/{id}         # Update book
-  DELETE /api/books/{id}         # Delete book
+  DELETE /api/books/{id}         # Delete book (204)
 
 Carts:
-  POST   /api/carts                        # Create new cart
+  POST   /api/carts                        # Create new cart (201)
   GET    /api/carts/{id}                   # Get cart details
-  POST   /api/carts/{id}/items             # Add item to cart
-  PUT    /api/carts/{id}/items/{itemId}    # Update cart item quantity
+  POST   /api/carts/{id}/items             # Add item { bookId, quantity }
+  PUT    /api/carts/{id}/items/{itemId}    # Update item quantity { quantity }
   DELETE /api/carts/{id}/items/{itemId}    # Remove item from cart
-  POST   /api/carts/{id}/checkout          # Checkout cart (creates Order)
+  POST   /api/carts/{id}/checkout          # Checkout cart (returns Order)
 
 Orders:
   GET    /api/orders/{id}        # Get order by ID
 ```
 
-**Business Logic Highlights:**
-- `BookService` validates ISBN uniqueness on create/update
-- `CartService.addItem()` merges with existing cart items if book already in cart
-- `CartService.checkout()` validates stock, updates inventory, changes cart status to CHECKED_OUT, creates Order
-- Cart must be in OPEN status for modifications
-- All service methods are `@Transactional`
+All cart mutation endpoints return the updated `Cart`.
 
-**Exception Handling:**
+**Business Logic Highlights:**
+- `BookService` rejects a non-null id on create and validates ISBN uniqueness on create/update
+- `CartService.addItem()` checks stock and merges into the existing cart item if the book is already in the cart
+- `CartService.updateItem()` checks stock against the new quantity (quantity must be ≥ 1)
+- `CartService.checkout()` rejects empty carts, validates and decrements stock, sets cart status to CHECKED_OUT, creates an Order with the summed total
+- Cart must be in OPEN status for modifications
+- Both services are annotated `@Transactional` at class level
+
+**Exception Handling (`GlobalExceptionHandler`):**
 - `NotFoundException` → HTTP 404
 - `BadRequestException` → HTTP 400 (business logic violations)
-- `MethodArgumentNotValidException` → HTTP 400 (validation errors with field details)
-- `GlobalExceptionHandler` provides standardized error responses with timestamp, status, error, message
+- `MethodArgumentNotValidException` → HTTP 400 with an `errors` map of field → message
+- Any other `Exception` → HTTP 500
+- Response body: `timestamp`, `status`, `error`, `message`
 
 ### Frontend Architecture (Angular)
 
@@ -114,67 +148,67 @@ Orders:
 ```
 frontend/
 ├── projects/
-│   ├── store-ngrx/              # Classic NgRx Store (port 4200) - FULLY IMPLEMENTED
+│   ├── store-ngrx/              # Classic NgRx Store (port 4200)
 │   │   └── src/app/
-│   │       ├── store/           # Global state (AppState interface)
+│   │       ├── app.routes.ts    # /books, /cart, '' → /books
+│   │       ├── store/           # AppState interface + cross-feature selectors (app.selectors.ts)
 │   │       ├── features/
 │   │       │   ├── books/
-│   │       │   │   ├── store/           # actions, reducer, effects, selectors, state
+│   │       │   │   ├── store/           # books.state/actions/reducer/effects/selectors.ts
 │   │       │   │   ├── services/        # BookService (HTTP client)
 │   │       │   │   └── components/      # BookListComponent
 │   │       │   └── cart/
-│   │       │       ├── store/           # actions, reducer, effects, selectors, state
+│   │       │       ├── store/           # cart.state/actions/reducer/effects/selectors.ts
 │   │       │       ├── services/        # CartService (HTTP client)
 │   │       │       └── components/      # CartComponent
-│   │       ├── models/          # Book, Cart, CartItem, Order interfaces
-│   │       └── core/            # Error interceptor
-│   └── store-signals/           # Signal Store (port 4300) - FULLY IMPLEMENTED
+│   │       ├── models/          # Book, Cart, CartItem, CartStatus, Order
+│   │       └── core/            # errorInterceptor
+│   └── store-signals/           # Signal Store (port 4300)
 │       └── src/app/
+│           ├── app.routes.ts    # same routes as store-ngrx
 │           ├── features/
 │           │   ├── books/
-│           │   │   ├── store/           # BooksStore (single signalStore file)
+│           │   │   ├── store/           # books.store.ts (single signalStore file)
 │           │   │   ├── services/        # BookService (HTTP client)
 │           │   │   └── components/      # BookListComponent
 │           │   └── cart/
-│           │       ├── store/           # CartStore (single signalStore file)
+│           │       ├── store/           # cart.store.ts (single signalStore file)
 │           │       ├── services/        # CartService (HTTP client)
 │           │       └── components/      # CartComponent
-│           ├── models/          # Book, Cart, CartItem, Order interfaces
-│           └── core/            # Error interceptor
-├── angular.json          # Angular workspace config
+│           ├── models/          # identical to store-ngrx models
+│           └── core/            # identical errorInterceptor
+├── angular.json          # Workspace config (@angular/build builders, zone.js polyfill)
 ├── package.json          # Dependencies and scripts
 └── proxy.conf.json       # Dev proxy to backend
 ```
 
-**Current Status:**
-- **`store-ngrx`**: Fully implemented bookstore with complete NgRx architecture
-  - Feature-based state management (books and cart features)
-  - Complete CRUD operations for books
-  - Shopping cart with add/update/remove/checkout functionality
-  - Error handling and loading states
-  - OnPush change detection for performance
-- **`store-signals`**: Fully implemented bookstore with NgRx Signal Store architecture
-  - Feature-based signal stores (books and cart features)
-  - Same functionality as store-ngrx using `signalStore()` composition
-  - No actions/reducers/effects — methods + `rxMethod` + `patchState` replace them
-  - Cross-store reactivity (BooksStore injects CartStore for available stock)
-  - Signal-based templates (no AsyncPipe, no Observables in components)
-  - OnPush change detection, teal color scheme (#009688/#00897b)
+Each feature folder has an `index.ts` barrel. `models/`, `core/` and the HTTP services are duplicated (identical) in both apps; there is no shared library.
+
+**Shared characteristics of both apps:**
+- Standalone components, `ChangeDetectionStrategy.OnPush`, new control flow (`@if`/`@for`)
+- Router-based navigation between `/books` and `/cart`, with a cart item count badge in `AppComponent`
+- Books list shows stock adjusted by the quantities already in the cart; "Add to Cart" is disabled at 0
+- `BookListComponent.ngOnInit` reloads books each time the route activates
+- Decreasing a quantity of 1 removes the item; "Clear cart" only resets client state (no API call)
+- The UI is read-only for books: `BookService.createBook/updateBook/deleteBook` exist but are not used by any store or component
+- `errorInterceptor` only logs HTTP errors to the console and rethrows; error messages are extracted in effects/store methods
+- Both apps still use **zone.js** (not zoneless)
 
 **Key Architectural Differences:**
 
 | Aspect | Classic NgRx Store | NgRx Signal Store |
 |--------|-------------------|-------------------|
-| **State Container** | Single centralized state tree | Fine-grained signal stores |
-| **Pattern** | Redux (Actions → Reducers → State) | Functional composition (signalStore) |
-| **Reactivity** | RxJS Observables | Angular Signals (fine-grained) |
-| **Side Effects** | Effects middleware | Methods or injectable effects |
-| **Boilerplate** | High (actions, reducers, effects, selectors) | Low (signalStore composition) |
-| **Change Detection** | Zone.js-based | Signal-based (more performant) |
-| **Learning Curve** | Steeper | More intuitive for Angular devs |
-| **Structure** | `actions.ts`, `reducers.ts`, `effects.ts`, `selectors.ts` | Single `*.store.ts` file |
+| **State Container** | Single centralized state tree | Fine-grained signal stores (`providedIn: 'root'`) |
+| **Pattern** | Redux (Actions → Reducers → State) | Functional composition (`signalStore`) |
+| **Reactivity** | RxJS Observables + `AsyncPipe` | Angular Signals read in templates |
+| **Side Effects** | Effects classes | `rxMethod` inside `withMethods` |
+| **Boilerplate** | High (actions, reducers, effects, selectors) | Low (one store file per feature) |
+| **Cross-feature logic** | Selector in app-level `store/app.selectors.ts` | `BooksStore` injects `CartStore` in `withComputed` |
+| **Bootstrap** | `provideStore`, `provideEffects`, `provideStoreDevtools` | Only `provideRouter` + `provideHttpClient` |
+| **Change Detection** | zone.js + OnPush | zone.js + OnPush (signals mark components dirty precisely) |
+| **Structure** | `*.actions.ts`, `*.reducer.ts`, `*.effects.ts`, `*.selectors.ts`, `*.state.ts` | Single `*.store.ts` file |
 
-**Implementation Pattern (Classic NgRx - IMPLEMENTED):**
+**Implementation Pattern (Classic NgRx):**
 ```typescript
 // Component → dispatch action → Effect → API call →
 //   success/failure action → Reducer → new state →
@@ -183,16 +217,16 @@ frontend/
 Example flow:
 1. User clicks "Add to Cart" button
 2. Component dispatches addToCart({ bookId, quantity })
-3. Effect intercepts action, checks if cart exists
-4. If no cart: creates cart, then adds item
+3. Reducer sets loading: true; effect reads current cart via withLatestFrom(selectCart)
+4. If no cart: CartService.createCart() then addItem() inline (no createCart action dispatched)
 5. If cart exists: directly adds item via API
 6. On success: dispatches addItemSuccess({ cart })
 7. Reducer updates state with new cart
-8. Selectors recompute (selectCartItemCount, selectCartTotal, etc.)
+8. Selectors recompute (selectCartItemCount, selectCartTotal, selectBooksWithAvailableStock)
 9. Component template updates via async pipe
 ```
 
-**Implementation Pattern (Signal Store - IMPLEMENTED):**
+**Implementation Pattern (Signal Store):**
 ```typescript
 // signalStore → withState → withComputed → withMethods → Component
 // Methods use rxMethod + patchState (no actions, no reducers, no effects files)
@@ -200,7 +234,7 @@ Example flow:
 Example flow:
 1. User clicks "Add to Cart" button
 2. Component calls cartStore.addToCart({ bookId, quantity })
-3. rxMethod checks if cart exists via store.cart() signal
+3. rxMethod sets loading, reads current cart via store.cart()
 4. If no cart: creates cart via API, then adds item
 5. If cart exists: directly adds item via API
 6. On success: patchState(store, { cart: updatedCart, loading: false })
@@ -208,22 +242,24 @@ Example flow:
 8. Component template updates automatically via signal reads
 ```
 
-**Dependencies:**
-- Angular 20.3.15
+**Dependencies (installed versions):**
+- Angular 20.3.15 (`@angular/cli` 20.3.13, `@angular/build` ^20.3.13)
 - RxJS 7.8.1
 - TypeScript 5.9.3
-- Node 18.13+, npm 9+
-- @ngrx/store 21.0.1
-- @ngrx/effects 21.0.1
-- @ngrx/store-devtools 21.0.1
+- zone.js 0.15.1
+- @ngrx/store, @ngrx/effects, @ngrx/store-devtools 21.0.1
 - @ngrx/signals 20.1.0
 
+**Peer dependency mismatch:** the @ngrx 21.x packages declare a peer dependency on Angular ^21 while the project uses Angular 20, so `npm install` needs `--legacy-peer-deps`. `@ngrx/signals` is kept at 20.1.0, which supports Angular ^20.
+
 ### store-ngrx Implementation Details
+
+**Root state** (`main.ts`): `provideStore({ books: booksReducer, cart: cartReducer })`, `provideEffects([BooksEffects, CartEffects])`, `provideStoreDevtools({ maxAge: 25, ... })`.
 
 **Books Feature State:**
 ```typescript
 interface BookState {
-  books: Book[];           // All books from API
+  books: Book[];
   selectedBook: Book | null;
   loading: boolean;
   error: string | null;
@@ -232,41 +268,46 @@ interface BookState {
 
 **Books Actions:**
 - `loadBooks` / `loadBooksSuccess` / `loadBooksFailure`
-- `loadBook` / `loadBookSuccess` / `loadBookFailure`
-- `clearSelectedBook`
+- `loadBook` / `loadBookSuccess` / `loadBookFailure` (defined with effect + reducer, not dispatched by any component)
+- `clearSelectedBook` (not dispatched by any component)
+
+**Books Effects:**
+- `loadBooks$`, `loadBook$`: call `BookService`, map to success/failure
+- `reloadBooksOnCheckout$`: on `checkoutSuccess`, dispatches `loadBooks` to refresh stock
 
 **Cart Feature State:**
 ```typescript
 interface CartState {
-  cart: Cart | null;      // Current cart with items
+  cart: Cart | null;
   loading: boolean;
   error: string | null;
 }
 ```
 
 **Cart Actions:**
-- Component actions: `addToCart`, `updateCartItem`, `removeCartItem`, `checkoutCart`, `clearCart`
-- API actions: `createCart`, `loadCart`, `addItemSuccess`, `updateItemSuccess`, `removeItemSuccess`, `checkoutSuccess` (with corresponding failure actions)
+- Component actions (`[Cart]`): `addToCart`, `updateCartItem`, `removeCartItem`, `checkoutCart`, `clearCart`
+- API actions (`[Cart API]`): `addItemSuccess/Failure`, `updateItemSuccess/Failure`, `removeItemSuccess/Failure`, `checkoutSuccess/Failure`
+- Also defined but never dispatched: `createCart/Success`, `loadCart/Success/Failure` (`createCartFailure` is dispatched when inline cart creation fails; `loadCart$` effect exists but nothing triggers it)
 
-**Key Cart Effects Logic:**
-- `addToCart$`: Checks if cart exists; creates cart if needed before adding item
-- `updateCartItem$`: Gets current cart from store, updates item quantity via API
-- `removeCartItem$`: Removes item from cart, updates state
-- `checkoutCart$`: Creates order, marks cart as checked out
+**Cart Effects** (all read the current cart via `withLatestFrom(store.select(selectCart))`):
+- `addToCart$`: creates the cart first if none exists, then adds the item
+- `updateCartItem$`, `removeCartItem$`: skip if no cart, else call the API
+- `checkoutCart$`: calls checkout; the reducer sets `cart: null` on `checkoutSuccess`
+- `loadCart$`: loads a cart by ID
 
 **Selectors:**
-- Books: `selectAllBooks`, `selectSelectedBook`, `selectBooksLoading`, `selectBooksError`
-- Cart: `selectCart`, `selectCartItems`, `selectCartTotal`, `selectCartItemCount`, `selectCartLoading`, `selectCartError`
+- Books: `selectBooksState`, `selectAllBooks`, `selectSelectedBook`, `selectBooksLoading`, `selectBooksError`
+- Cart: `selectCartState`, `selectCart`, `selectCartItems`, `selectCartTotal`, `selectCartItemCount`, `selectCartLoading`, `selectCartError`
+- App-level (`store/app.selectors.ts`): `selectBooksWithAvailableStock` (books with stock minus cart quantities)
 
 **Components:**
-- `BookListComponent`: Displays books, dispatches `addToCart` action on button click
-- `CartComponent`: Displays cart items, handles +/- quantity, remove item, checkout, clear cart
-- `AppComponent`: Main layout with tab navigation between Books and Cart views, displays cart item count badge
+- `BookListComponent`: dispatches `loadBooks` on init, renders `selectBooksWithAvailableStock`, dispatches `addToCart`
+- `CartComponent`: displays cart items, +/- quantity, remove item, checkout, clear cart
+- `AppComponent`: header, router tabs (Books / Cart), cart item count badge via `selectCartItemCount`
 
 **Services:**
-- `BookService`: HTTP client for `/api/books/*` endpoints
-- `CartService`: HTTP client for `/api/carts/*` endpoints
-- Error interceptor for consistent error handling
+- `BookService`: HTTP client for `/api/books/*` (get list/one, create, update, delete)
+- `CartService`: HTTP client for `/api/carts/*` (create, get, addItem, updateItem, removeItem, checkout)
 
 ### store-signals Implementation Details
 
@@ -276,7 +317,7 @@ interface CartState {
 //                        books.effects.ts, books.selectors.ts
 export const BooksStore = signalStore(
   { providedIn: 'root' },
-  withState<BookState>({ books: [], selectedBook: null, loading: false, error: null }),
+  withState(initialBookState),  // { books: [], selectedBook: null, loading: false, error: null }
   withComputed((store) => {
     const cartStore = inject(CartStore);  // Cross-store dependency
     return {
@@ -284,8 +325,8 @@ export const BooksStore = signalStore(
     };
   }),
   withMethods((store) => ({
-    loadBooks: rxMethod<void>(pipe(switchMap(() => bookService.getBooks()), ...)),
-    loadBook: rxMethod<number>(pipe(switchMap((id) => bookService.getBook(id)), ...)),
+    loadBooks: rxMethod<void>(pipe(tap(/* loading */), switchMap(() => bookService.getBooks()...))),
+    loadBook: rxMethod<number>(pipe(tap(/* loading */), switchMap((id) => bookService.getBook(id)...))),
     clearSelectedBook(): void { patchState(store, { selectedBook: null }); }
   }))
 );
@@ -295,35 +336,39 @@ export const BooksStore = signalStore(
 ```typescript
 export const CartStore = signalStore(
   { providedIn: 'root' },
-  withState<CartState>({ cart: null, loading: false, error: null }),
+  withState(initialCartState),  // { cart: null, loading: false, error: null }
   withComputed((store) => ({
     cartItems: computed(() => store.cart()?.items ?? []),
     cartItemCount: computed(() => /* sum of item quantities */),
     cartTotal: computed(() => /* sum of item lineTotals */)
   })),
   withMethods((store) => ({
-    addToCart: rxMethod<{ bookId, quantity }>(/* creates cart if needed, then adds item */),
-    updateCartItem: rxMethod<{ itemId, quantity }>(...),
-    removeCartItem: rxMethod<{ itemId }>(...),
-    checkout: rxMethod<void>(...),
+    addToCart: rxMethod<{ bookId: number; quantity: number }>(/* creates cart if needed, then adds item */),
+    updateCartItem: rxMethod<{ itemId: number; quantity: number }>(...),
+    removeCartItem: rxMethod<{ itemId: number }>(...),
+    checkout: rxMethod<void>(/* on success sets cart: null */),
     clearCart(): void { patchState(store, { cart: null, error: null }); }
   }))
 );
 ```
 
+Error handling uses plain RxJS `tap` + `catchError(() => { patchState(...); return EMPTY; })` inside the inner observable (no `tapResponse`, since `@ngrx/operators` isn't installed).
+
 **Key Differences from store-ngrx:**
-- No `store/` directory at app level — no centralized AppState, no cross-feature selectors file
+- No app-level `store/` directory: no centralized AppState, no cross-feature selectors file
 - Each feature has **1 store file** instead of 5 (state + actions + reducer + effects + selectors)
-- Components inject stores directly, access signals as function calls — no `Observable`, no `AsyncPipe`
-- `main.ts` needs only `provideRouter` + `provideHttpClient` — no `provideStore`, `provideEffects`, `provideStoreDevtools`
+- Components inject stores directly and read signals as function calls (`booksStore.booksWithAvailableStock()`), with no `Observable` and no `AsyncPipe`
+- `main.ts` needs only `provideRouter` + `provideHttpClient` (no `provideStore`, `provideEffects` or `provideStoreDevtools`, so no Redux DevTools)
 - Cross-store logic lives inside BooksStore's `withComputed` (injects CartStore)
-- Books reload on navigation: `BookListComponent.ngOnInit` calls `loadBooks()` each time the route activates
+- No equivalent of `reloadBooksOnCheckout$`: after checkout, book stock refreshes when the user navigates back to `/books` (which calls `loadBooks()` in `ngOnInit`)
+
+**Color schemes:** store-ngrx uses blue (#1976d2/#1565c0), store-signals uses teal (#009688/#00897b/#00796b, light #e0f2f1).
 
 ## Development Workflow
 
 ### Full Stack Development
 
-1. Start backend: `cd backend && ../mvnw spring-boot:run`
+1. Start backend: `cd backend && mvn spring-boot:run` (with JDK 21)
 2. Start frontend (in separate terminal): `cd frontend && npm run start:ngrx` or `npm run start:signals`
 3. Access apps:
    - Classic NgRx: `http://localhost:4200`
@@ -333,12 +378,13 @@ export const CartStore = signalStore(
 
 ### Proxy Configuration
 
-Both Angular apps use `frontend/proxy.conf.json` to proxy `/api/*` requests to `http://localhost:8080`. This avoids CORS issues during development. If you change the backend port, update the proxy configuration.
+Both Angular apps use `frontend/proxy.conf.json` to proxy `/api/*` requests to `http://localhost:8080` (`changeOrigin: true`, `logLevel: debug`). This avoids CORS issues during development. If you change the backend port, update both the proxy configuration and `server.port` in `application.properties`.
 
 ## Important Notes
 
-- The backend uses an **H2 in-memory database** - all data is lost on restart
-- CORS is configured to allow requests from `localhost:4200` and `localhost:4300`
+- The backend uses an **H2 in-memory database**: all data (including carts and orders) is lost on restart and the 8 seed books are re-inserted
+- The frontend keeps the cart only in memory; reloading the page loses the cart reference (the cart still exists server-side)
+- CORS is configured in `WebConfig` for `/api/**` from `localhost:4200` and `localhost:4300`
 - Both Angular apps use **standalone components** (no NgModules)
-- The project is set up to demonstrate state management patterns side-by-side, not production deployment
+- The project demonstrates state management patterns side-by-side, not production deployment
 - Cart checkout validates stock availability and updates inventory atomically in a transaction

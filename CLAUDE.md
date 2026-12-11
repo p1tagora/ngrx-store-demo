@@ -29,7 +29,7 @@ mvn spring-boot:run
 JAVA_HOME=$(/usr/libexec/java_home -v 21) mvn spring-boot:run   # macOS
 ```
 
-Backend runs on `http://localhost:8080` with CORS enabled for ports 4200 and 4300.
+Backend runs on `http://localhost:8080`. CORS allows the origins in `app.cors.allowed-origins` (default `http://localhost:4200,http://localhost:4300`; override with the `APP_CORS_ALLOWED_ORIGINS` env var). Health probes: `/actuator/health/liveness`, `/actuator/health/readiness`.
 
 H2 Console available at: `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:bookstore`, user `sa`, empty password).
 
@@ -43,9 +43,11 @@ mvn test -Dtest=CartControllerIT  # single test class
 ```
 
 - `BookServiceTest` — unit test with a mocked `BookRepository`
-- `BookControllerIT`, `CartControllerIT` — `@SpringBootTest` + MockMvc integration tests
+- `BookControllerIT`, `CartControllerIT` — `@SpringBootTest` + MockMvc integration tests of the REST flows
+- `CorsIT` — allowed/rejected origins and preflight, with `app.cors.allowed-origins` overridden
+- `ErrorHandlingIT` — 404/405 status mapping and the Actuator liveness/readiness probes
 
-There is no Failsafe plugin configured, so `*IT` classes are **not** picked up by a plain `mvn test`/`mvn verify`. The integration tests run against the seeded database, so don't assume an empty `books` table or fixed list positions.
+There is no Failsafe plugin configured, so `*IT` classes are **not** picked up by a plain `mvn test`/`mvn verify`. Every `*IT` class is annotated `@AutoConfigureTestDatabase`, so each Spring test context gets its own embedded H2 (the shared `jdbc:h2:mem:bookstore;DB_CLOSE_DELAY=-1` would otherwise survive across contexts and `data.sql` would hit duplicate keys). Keep that annotation on new `@SpringBootTest` classes. Data is seeded, so don't assume an empty `books` table or fixed list positions.
 
 ### Frontend (Angular Workspace)
 
@@ -61,10 +63,12 @@ npm run start:ngrx
 # Run Signal Store app on port 4300
 npm run start:signals
 
-# Build applications (output: frontend/dist/store-ngrx, frontend/dist/store-signals)
+# Build applications (output: frontend/dist/<app>/browser)
 npm run build:ngrx
 npm run build:signals
 ```
+
+`angular.json` defines `production` (default for `ng build`: optimized, hashed file names, budgets) and `development` (default for `ng serve`: no optimization, source maps) configurations for both apps.
 
 No test runner or linter is configured for the frontend (no `test`/`lint` targets in `angular.json`).
 
@@ -72,13 +76,43 @@ Both apps proxy `/api/*` requests to `http://localhost:8080` via `frontend/proxy
 
 **Node version:** `^20.19.0 || ^22.12.0 || >=24.0.0` (Angular 20's requirement, mirrored in `package.json` `engines`); npm 9+.
 
+### Docker
+
+Three images, one per component. Deployment target is Kubernetes via Argo CD; images are published to AWS ECR (`533267212281.dkr.ecr.eu-central-2.amazonaws.com/argocd-demo-app/<name>`).
+
+| Image | Dockerfile | Port | Runtime |
+|-------|-----------|------|---------|
+| `bookstore-backend` | `backend/Dockerfile` | 8080 | JRE 21 alpine, uid 10001, layered Spring Boot jar |
+| `bookstore-frontend-ngrx` | `frontend/Dockerfile` (`--build-arg APP=store-ngrx`) | 8080 | `nginxinc/nginx-unprivileged`, uid 101 |
+| `bookstore-frontend-signal` | `frontend/Dockerfile` (`--build-arg APP=store-signals`) | 8080 | `nginxinc/nginx-unprivileged`, uid 101 |
+
+```bash
+# Local stack (http://localhost:4200, :4300, :8080) — rebuild after any source change
+docker compose up -d --build
+
+# Multi-arch build + push (build stages use $BUILDPLATFORM, only runtime layers are per-arch)
+REGISTRY=533267212281.dkr.ecr.eu-central-2.amazonaws.com/argocd-demo-app
+TAG=$(git rev-parse --short HEAD)
+docker buildx build --platform linux/amd64,linux/arm64 -t $REGISTRY/bookstore-backend:$TAG --push backend
+docker buildx build --platform linux/amd64,linux/arm64 --build-arg APP=store-ngrx    -t $REGISTRY/bookstore-frontend-ngrx:$TAG   --push frontend
+docker buildx build --platform linux/amd64,linux/arm64 --build-arg APP=store-signals -t $REGISTRY/bookstore-frontend-signal:$TAG --push frontend
+```
+
+Runtime configuration (env vars):
+- Backend: `APP_CORS_ALLOWED_ORIGINS` — public URLs of the frontends, exactly as shown in the browser (scheme + host + port, no trailing slash). The browser's `Origin` header is forwarded unchanged and checked against this list.
+- Frontends: `BACKEND_URL` (default `http://backend:8080`) — nginx proxies `/api/` there; set it to the backend's Kubernetes Service. Rendered into `/etc/nginx/conf.d/default.conf` by the nginx entrypoint (envsubst) at startup.
+
+Probes: backend `/actuator/health/liveness` and `/actuator/health/readiness`; frontends `/healthz`.
+
+`docker-compose.yml` is for local testing only. Backend tests are not run during the image build (`-DskipTests`); run them before building.
+
 ## Architecture
 
 ### Backend Architecture (Spring Boot)
 
 **Technology Stack:**
 - Java 21
-- Spring Boot 3.3.3 (web, data-jpa, validation)
+- Spring Boot 3.3.3 (web, data-jpa, validation, actuator)
 - H2 Database (in-memory, `ddl-auto=update`, seeded from `data.sql`)
 - Lombok 1.18.30
 
@@ -91,7 +125,7 @@ org.example.bookstore/
 ├── web/             # REST controllers (BookController, CartController, OrderController)
 │   └── dto/         # Request DTOs only (AddCartItemRequest, UpdateCartItemRequest)
 ├── exception/       # NotFoundException, BadRequestException, GlobalExceptionHandler
-└── config/          # WebConfig (CORS)
+└── config/          # WebConfig (CORS from app.cors.allowed-origins)
 ```
 
 Controllers return JPA entities directly (no response DTOs). `BookController` also accepts the `Book` entity as its request body. `OrderController` uses `OrderRepository` directly (no service).
@@ -139,6 +173,7 @@ All cart mutation endpoints return the updated `Cart`.
 - `NotFoundException` → HTTP 404
 - `BadRequestException` → HTTP 400 (business logic violations)
 - `MethodArgumentNotValidException` → HTTP 400 with an `errors` map of field → message
+- Spring MVC exceptions implementing `ErrorResponse` (e.g. `NoResourceFoundException` 404, 405, 415) → their own status
 - Any other `Exception` → HTTP 500
 - Response body: `timestamp`, `status`, `error`, `message`
 
@@ -384,7 +419,7 @@ Both Angular apps use `frontend/proxy.conf.json` to proxy `/api/*` requests to `
 
 - The backend uses an **H2 in-memory database**: all data (including carts and orders) is lost on restart and the 8 seed books are re-inserted
 - The frontend keeps the cart only in memory; reloading the page loses the cart reference (the cart still exists server-side)
-- CORS is configured in `WebConfig` for `/api/**` from `localhost:4200` and `localhost:4300`
+- CORS is configured in `WebConfig` for `/api/**`; allowed origins come from `app.cors.allowed-origins` / `APP_CORS_ALLOWED_ORIGINS` and must be set to the real frontend URLs in every deployed environment
 - Both Angular apps use **standalone components** (no NgModules)
 - The project demonstrates state management patterns side-by-side, not production deployment
 - Cart checkout validates stock availability and updates inventory atomically in a transaction

@@ -5,7 +5,9 @@
 #   docker build --build-arg APP=store-signals -t bookstore-store-signals frontend
 
 # ---- Build stage ----
-FROM node:22-alpine AS build
+# Runs on the build host's platform: the static bundle is architecture-independent, so
+# multi-arch builds (docker buildx build --platform linux/amd64,linux/arm64) don't emulate it.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 ARG APP
 ENV NG_CLI_ANALYTICS=false
 WORKDIR /workspace

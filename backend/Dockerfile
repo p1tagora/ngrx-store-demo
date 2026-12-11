@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build stage: compile with JDK 21 (Lombok 1.18.30 does not work on newer JDKs) ----
-FROM maven:3.9-eclipse-temurin-21 AS build
+# Runs on the build host's platform: the jar is architecture-independent, so multi-arch builds
+# (docker buildx build --platform linux/amd64,linux/arm64) don't emulate it.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
 # Resolve dependencies first so they are cached until pom.xml changes
